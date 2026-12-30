@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Championnat de capsules</title>
-<meta name="claude:search" content="Tableau de championnat pour un jeu de capsules de bière à cinq joueurs. On choisit le vainqueur et le score de chaque duel, et le classement se calcule avec la différence de capsules. Fond jaune bière, capsules rouges. Aussi : tournoi toutes rondes, tableau de scores, round robin.">
+<meta name="claude:search" content="Tableau de championnat pour un jeu de capsules de bière de deux à dix joueurs. On choisit le vainqueur et le score de chaque duel, et le classement se calcule avec la différence de capsules. Fond jaune bière, capsules rouges. Aussi : tournoi toutes rondes, tableau de scores, round robin.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f7b916"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Capsules">
@@ -17,7 +17,9 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
-#who{margin-bottom:24px}#who h2{margin-top:20px}main{max-width:1000px;margin:auto;padding:24px 16px 48px}
+#who{margin-bottom:20px}#who summary{font-weight:600;cursor:pointer;padding:10px 0;min-height:44px}
+#num{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}#num button{width:48px;font-size:24px;line-height:1;background:var(--foam)}#num button:disabled{opacity:.4;cursor:default}#num b{min-width:92px;text-align:center;font-size:18px}
+main{max-width:1000px;margin:auto;padding:24px 16px 48px}
 h1,h2{font-family:"Lilita One",Rubik,sans-serif;font-weight:400;line-height:1.05;margin:0}
 h1{font-size:clamp(32px,8vw,50px)}h2{font-size:26px;margin:32px 0 12px}
 p{margin:8px 0 16px}
@@ -28,6 +30,9 @@ button{cursor:pointer;font-weight:600}
 </style></head><body><main>
 <h1>Championnat de capsules</h1>
 <p id="info" aria-live="polite"></p>
+<details id="who"><summary>Joueurs</summary>
+<div id="num"><button id="less" aria-label="Un joueur de moins">−</button><b id="count" aria-live="polite"></b><button id="more" aria-label="Un joueur de plus">+</button><span id="load"></span></div>
+<div id="names"></div></details>
 <style>
 table{width:100%;border-collapse:collapse;background:var(--foam);border-radius:16px;overflow:hidden}
 th{font-size:13px;font-weight:600;text-align:center;padding:12px 4px 4px}
@@ -42,7 +47,7 @@ td:first-child{width:56px}td:last-child{font:400 24px "Lilita One",Rubik,sans-se
 </style>
 <table><thead><tr><th>Rang</th><th>Joueur</th><th>V</th><th>D</th><th>Capsules</th><th>Diff.</th></tr></thead><tbody id="rank"></tbody></table>
 <p class="rule">Départage : victoires, puis différence de capsules, puis capsules tapées, puis duel direct.</p>
-<h2>Les 10 duels</h2>
+<h2 id="title"></h2>
 <p>Touche le vainqueur, puis le score. Retouche le vainqueur pour effacer.</p>
 <style>
 #games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
@@ -58,55 +63,85 @@ td:first-child{width:56px}td:last-child{font:400 24px "Lilita One",Rubik,sans-se
 #reset{margin-top:16px;padding:0 18px;border-color:var(--ink)}
 </style>
 <div id="games"></div>
-<section id="who"><h2>Joueurs</h2>
-<div id="names"></div></section>
 <button id="reset">Remettre les scores à zéro</button>
 <p id="off" class="rule" role="status"></p>
 </main>
 <script>{
 const $=i=>document.getElementById(i),KEY='capsules-v1';
-// Ordre choisi pour que personne ne joue deux duels de suite
-const M=[[0,1],[2,3],[0,4],[1,2],[3,4],[0,2],[1,3],[2,4],[0,3],[1,4]];
-const DEF=[1,2,3,4,5].map(i=>'Joueur '+i);
-let S={n:DEF.map(()=>''),r:M.map(()=>({w:null,l:null}))};
+const MIN=2,MAX=10;
+// Ordre où, dès 5 joueurs, personne ne joue deux duels de suite
+const OLD=[[0,1],[2,3],[0,4],[1,2],[3,4],[0,2],[1,3],[2,4],[0,3],[1,4]];
+function plan(n){
+  if(n===5)return OLD;
+  const left=[],out=[],last=Array(n).fill(-1);
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)left.push([a,b]);
+  let steps=0;
+  const go=()=>{
+    if(!left.length)return true;if(++steps>20000)return false;
+    const k=out.length,rest=p=>k-last[p];
+    const c=left.filter(m=>n<5||!k||!m.some(p=>out[k-1].includes(p))).sort((x,y)=>Math.min(...y.map(rest))-Math.min(...x.map(rest))||rest(y[0])+rest(y[1])-rest(x[0])-rest(x[1])||x[0]-y[0]||x[1]-y[1]);
+    for(const m of c){
+      const i=left.indexOf(m),was=m.map(p=>last[p]);
+      left.splice(i,1);out.push(m);m.forEach(p=>last[p]=k);
+      if(go())return true;
+      out.pop();left.splice(i,0,m);m.forEach((p,j)=>last[p]=was[j]);
+    }
+    return false;
+  };
+  go();return [...out,...left];
+}
+// p : nombre de joueurs, n : prénoms, g : résultats par duel ("0-3")
+let S={p:5,n:Array(MAX).fill(''),g:{}},M=plan(5);
+const key=m=>m.join('-'),get=m=>S.g[key(m)]||{w:null,l:null};
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const nm=i=>esc(S.n[i].trim()||DEF[i]);
+const nm=i=>esc(S.n[i].trim()||'Joueur '+(i+1));
 const done=g=>g.w!==null&&g.l!==null;
 const crimp='M'+Array.from({length:84},(_,i)=>{const a=i/84*2*Math.PI,q=45+4*Math.cos(21*a);return (50+q*Math.cos(a)).toFixed(1)+' '+(50+q*Math.sin(a)).toFixed(1)}).join('L')+'Z';
 const cap=t=>`<svg class="cap" viewBox="0 0 100 100" role="img" aria-label="${t}"><path d="${crimp}"/><circle cx="50" cy="50" r="34"/><text x="50" y="65">${t}</text></svg>`;
 function table(){
-  const T=S.n.map((_,i)=>({i,v:0,d:0,f:0,a:0}));
-  S.r.forEach((g,k)=>{if(!done(g))return;const w=T[g.w],l=T[M[k][0]===g.w?M[k][1]:M[k][0]];w.v++;l.d++;w.f+=3;w.a+=g.l;l.f+=g.l;l.a+=3});
-  const duel=(x,y)=>{const k=M.findIndex(m=>m.includes(x.i)&&m.includes(y.i));return done(S.r[k])?(S.r[k].w===x.i?-1:1):0};
+  const T=Array.from({length:S.p},(_,i)=>({i,v:0,d:0,f:0,a:0}));
+  M.forEach((m,k)=>{const g=get(m);if(!done(g))return;const w=T[g.w],l=T[M[k][0]===g.w?M[k][1]:M[k][0]];w.v++;l.d++;w.f+=3;w.a+=g.l;l.f+=g.l;l.a+=3});
+  const duel=(x,y)=>{const k=M.findIndex(m=>m.includes(x.i)&&m.includes(y.i));const g=get(M[k]);return done(g)?(g.w===x.i?-1:1):0};
   return T.sort((x,y)=>y.v-x.v||(y.f-y.a)-(x.f-x.a)||y.f-x.f||duel(x,y));
 }
 function draw(){
-  const T=table(),c=S.r.filter(done).length,nx=S.r.findIndex(g=>!done(g)),id=document.activeElement?.id;
+  const T=table(),R=M.map(get),c=R.filter(done).length,nx=R.findIndex(g=>!done(g)),id=document.activeElement?.id;
   $('rank').innerHTML=T.map((t,p)=>{const d=t.f-t.a;return `<tr><td>${c?cap(p+1):cap('-')}</td><td>${nm(t.i)}</td><td>${t.v}</td><td>${t.d}</td><td>${t.f}-${t.a}</td><td>${d>0?'+':''}${d}</td></tr>`}).join('');
-  $('info').innerHTML=nx<0?`<b>${nm(T[0].i)} est champion !</b>`:`Prochain duel : <b>${nm(M[nx][0])} contre ${nm(M[nx][1])}</b> (${c}/10 joués)`;
-  $('games').innerHTML=S.r.map((g,k)=>`<div class="g${k===nx?' next':''}"><small>Duel ${k+1}${k===nx?', à jouer':''}</small><div class="r">${M[k].map(p=>`<button id="w${k}-${p}" data-k="${k}" data-w="${p}" aria-pressed="${g.w===p}">${nm(p)}</button>`).join('')}</div><div class="r s">${[0,1,2].map(l=>`<button id="l${k}-${l}" data-k="${k}" data-l="${l}" aria-pressed="${g.l===l}" ${g.w===null?'disabled':''}>3-${l}</button>`).join('')}</div></div>`).join('');
+  $('info').innerHTML=nx<0?`<b>${nm(T[0].i)} est champion !</b>`:`Prochain duel : <b>${nm(M[nx][0])} contre ${nm(M[nx][1])}</b> (${c}/${M.length} joués)`;
+  $('title').textContent=M.length>1?`Les ${M.length} duels`:'Le duel';$('count').textContent=S.p+' joueurs';
+  $('load').textContent=M.length>1?`${M.length} duels, ${S.p-1} chacun`:'1 duel';$('less').disabled=S.p<=MIN;$('more').disabled=S.p>=MAX;
+  $('games').innerHTML=R.map((g,k)=>`<div class="g${k===nx?' next':''}"><small>Duel ${k+1}${k===nx?', à jouer':''}</small><div class="r">${M[k].map(p=>`<button id="w${k}-${p}" data-k="${k}" data-w="${p}" aria-pressed="${g.w===p}">${nm(p)}</button>`).join('')}</div><div class="r s">${[0,1,2].map(l=>`<button id="l${k}-${l}" data-k="${k}" data-l="${l}" aria-pressed="${g.l===l}" ${g.w===null?'disabled':''}>3-${l}</button>`).join('')}</div></div>`).join('');
   if(id&&/^[wl]\d/.test(id))$(id)?.focus({preventScroll:true});
 }
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
-const names=()=>{$('names').innerHTML=S.n.map((n,i)=>`<input id="n${i}" data-i="${i}" maxlength="16" autocomplete="off" placeholder="${DEF[i]}" aria-label="Joueur ${i+1}" value="${esc(n)}">`).join('')};
+const names=()=>{$('names').innerHTML=S.n.slice(0,S.p).map((n,i)=>`<input id="n${i}" data-i="${i}" maxlength="16" autocomplete="off" placeholder="Joueur ${i+1}" aria-label="Joueur ${i+1}" value="${esc(n)}">`).join('')};
 $('games').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;const g=S.r[b.dataset.k];
+  const b=e.target.closest('button');if(!b)return;const g=S.g[key(M[b.dataset.k])]??={w:null,l:null};
   if(b.dataset.w!==undefined){const w=+b.dataset.w;if(g.w===w){g.w=null;g.l=null}else g.w=w}else g.l=+b.dataset.l;
   save();draw();
 });
 $('names').addEventListener('input',e=>{S.n[e.target.dataset.i]=e.target.value;save();draw()});
+const size=d=>{S.p=Math.min(MAX,Math.max(MIN,S.p+d));M=plan(S.p);save();names();draw()};
+$('less').addEventListener('click',()=>size(-1));$('more').addEventListener('click',()=>size(1));
 let arm=0;
 $('reset').addEventListener('click',()=>{
   const b=$('reset');
   if(!arm){b.textContent='Toucher encore pour confirmer';arm=setTimeout(()=>{arm=0;b.textContent='Remettre les scores à zéro'},4000);return}
   clearTimeout(arm);arm=0;b.textContent='Remettre les scores à zéro';
-  S.r=M.map(()=>({w:null,l:null}));save();draw();
+  S.g={};save();draw();
 });
-const ok=d=>Array.isArray(d?.n)&&d.n.length===5&&Array.isArray(d.r)&&d.r.length===10;
+// Reprend les scores de la première version (5 joueurs, résultats dans l'ordre des duels)
+const read=d=>{
+  if(!Array.isArray(d?.n))return null;
+  const n=Array.from({length:MAX},(_,i)=>String(d.n[i]??''));
+  if(Array.isArray(d.r))return {p:5,n,g:Object.fromEntries(d.r.slice(0,10).map((g,k)=>[key(OLD[k]),g]))};
+  return d.g&&d.p>=MIN&&d.p<=MAX?{p:d.p,n,g:d.g}:null;
+};
 function start(d){
-  if(!ok(d)){try{d=JSON.parse(localStorage.getItem(KEY))}catch{d=null}}
-  if(ok(d))S=d;names();draw();
-  if(S.n.some(n=>!n.trim()))$('info').after($('who'));
+  d=read(d);
+  if(!d)try{d=read(JSON.parse(localStorage.getItem(KEY)))}catch{}
+  if(d)S=d;M=plan(S.p);names();draw();
+  $('who').open=S.n.slice(0,S.p).some(n=>!n.trim());
 }
 const h=window.claude?.hot;
 h?.snapshot?.(()=>S);

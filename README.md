@@ -8,4 +8,4 @@ Après une modification du jeu, changer le numéro de version dans `sw.js` pour 
 
 ## Championnat de capsules
 
-Le dossier `capsules/` contient un tableau de championnat à 5 joueurs, installable et utilisable hors ligne de la même façon. Il a son propre `sw.js`, avec son propre numéro de version.
+Le dossier `capsules/` contient un tableau de championnat de 2 à 10 joueurs, installable et utilisable hors ligne de la même façon. Il a son propre `sw.js`, avec son propre numéro de version.

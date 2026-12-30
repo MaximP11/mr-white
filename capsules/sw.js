@@ -1,5 +1,5 @@
 // Garde la page en mémoire pour jouer hors ligne. Changer la version à chaque mise à jour.
-const PREFIX = 'capsules-', CACHE = PREFIX + 'v1';
+const PREFIX = 'capsules-', CACHE = PREFIX + 'v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
