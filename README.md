@@ -1,2 +1,7 @@
-# mr-white
-Jeu de soirée Mr. White en français, jouable hors ligne (thème 18+ inclus)
+# Mr. White entre amis
+
+Jeu de soirée Mr. White / Undercover en français, sur un seul téléphone, de 3 à 12 joueurs. Contient un thème de mots réservé aux adultes (18+).
+
+Installation sur iPhone : ouvrir le site dans Safari, Partager, « Sur l'écran d'accueil ». Le jeu fonctionne ensuite sans connexion.
+
+Après une modification du jeu, changer le numéro de version dans `sw.js` pour que les téléphones se mettent à jour.
