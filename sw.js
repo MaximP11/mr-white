@@ -1,5 +1,5 @@
 // Garde le jeu en mémoire pour jouer hors ligne. Changer la version à chaque mise à jour.
-const PREFIX = 'mr-white-', CACHE = PREFIX + 'v2';
+const PREFIX = 'mr-white-', CACHE = PREFIX + 'v3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
